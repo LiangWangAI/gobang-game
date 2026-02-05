@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>技能五子棋 - 飞沙走石</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #1a1a2e;
+        }
+        body {
+            font-family: 'Microsoft YaHei', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 10px;
+        }
+        h1 {
+            color: #fff;
+            font-size: min(5vw, 28px);
+            margin-bottom: 8px;
+            text-shadow: 0 0 20px rgba(102, 126, 234, 0.8);
+            z-index: 10;
+        }
+        .game-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            width: 100%;
+            max-width: 500px;
+            z-index: 10;
+        }
+        .info-panel {
+            display: flex;
+            justify-content: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .player-info {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 8px;
+            color: #fff;
+            font-size: min(3vw, 14px);
+            transition: all 0.3s;
+        }
+        .player-info.active {
+            background: rgba(102, 126, 234, 0.5);
+            box-shadow: 0 0 15px rgba(102, 126, 234, 0.6);
+        }
+        .stone {
+            width: min(3.5vw, 20px);
+            height: min(3.5vw, 20px);
+            border-radius: 50%;
+            box-shadow: 1px 1px 3px rgba(0,0,0,0.4);
+        }
+        .stone.black { background: radial-gradient(circle at 30% 30%, #555, #000); }
+        .stone.white { background: radial-gradient(circle at 30% 30%, #fff, #ccc); }
+        .skill-icon { font-size: min(3.5vw, 16px); }
+        .skill-count {
+            background: #ffd700;
+            color: #000;
+            padding: 1px 5px;
+            border-radius: 6px;
+            font-size: min(2.5vw, 11px);
+            font-weight: bold;
+        }
+        #message {
+            color: #ffd700;
+            font-size: min(3vw, 16px);
+            text-shadow: 0 0 10px rgba(255, 215, 0, 0.5);
+            text-align: center;
+            min-height: 22px;
+            z-index: 10;
+        }
+        #board {
+            background: linear-gradient(145deg, #deb887, #d2a679);
+            padding: 6px;
+            border-radius: 6px;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.5), inset 0 0 15px rgba(0,0,0,0.1);
+            position: relative;
+            width: 92vw;
+            max-width: 450px;
+            aspect-ratio: 1;
+            z-index: 10;
+        }
+        #chess {
+            display: block;
+            cursor: pointer;
+            width: 100%;
+            height: 100%;
+            touch-action: manipulation;
+        }
+        .btn-container {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            justify-content: center;
+            z-index: 10;
+        }
+        .btn {
+            padding: 8px 16px;
+            font-size: min(3vw, 14px);
+            font-weight: bold;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            border-radius: 15px;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 3px 10px rgba(102, 126, 234, 0.4);
+        }
+        .btn:hover { transform: translateY(-1px); box-shadow: 0 5px 15px rgba(102, 126, 234, 0.6); }
+        .btn:disabled { background: #555; cursor: not-allowed; transform: none; box-shadow: none; }
+        .skill-btn { background: linear-gradient(135deg, #f093fb, #f5576c); }
+        .skill-btn:hover:not(:disabled) { box-shadow: 0 5px 15px rgba(240, 147, 251, 0.6); }
+        .skill-btn.active {
+            animation: skillPulse 0.2s infinite alternate;
+            box-shadow: 0 0 20px rgba(240, 147, 251, 0.8);
+        }
+        @keyframes skillPulse { from { transform: scale(1); } to { transform: scale(1.03); } }
+        .instructions {
+            color: rgba(255,255,255,0.5);
+            font-size: min(2.5vw, 11px);
+            text-align: center;
+            z-index: 10;
+        }
+        .winner-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.85);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            z-index: 200;
+        }
+        .winner-overlay.show { display: flex; }
+        .winner-text {
+            color: #ffd700;
+            font-size: min(7vw, 48px);
+            margin-bottom: 25px;
+            animation: bounce 0.25s infinite alternate;
+            text-align: center;
+            z-index: 200;
+        }
+        @keyframes bounce {
+            from { transform: scale(1) rotate(-2deg); }
+            to { transform: scale(1.05) rotate(2deg); }
+        }
+        /* 什刹海特效层 - 在游戏上方但允许点击穿透 */
+        #effectLayer {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 50;
+            overflow: hidden;
+        }
+        .water-flood {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 80%;
+            background: linear-gradient(180deg,
+                rgba(30, 80, 130, 0) 0%,
+                rgba(20, 60, 110, 0.15) 40%,
+                rgba(10, 50, 100, 0.3) 70%,
+                rgba(5, 40, 90, 0.5) 100%);
+            transform: translateY(100%);
+            opacity: 0;
+        }
+        .water-flood.active {
+            animation: floodEffect 0.5s ease-in-out forwards;
+        }
+        @keyframes floodEffect {
+            0% { transform: translateY(100%); opacity: 0; }
+            20% { transform: translateY(0%); opacity: 1; }
+            60% { transform: translateY(-5%); opacity: 1; }
+            100% { transform: translateY(-100%); opacity: 0; }
+        }
+        .shache-text {
+            position: absolute;
+            top: 35%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0);
+            color: #fff;
+            font-size: min(8vw, 48px);
+            font-weight: bold;
+            text-shadow: 0 0 15px rgba(100, 200, 255, 1), 0 0 30px rgba(100, 200, 255, 0.6);
+            opacity: 0;
+            white-space: nowrap;
+            z-index: 51;
+        }
+        .shache-text.active {
+            animation: textBurst 0.6s ease-out forwards;
+        }
+        @keyframes textBurst {
+            0% { transform: translate(-50%, -50%) scale(0) rotate(-15deg); opacity: 0; }
+            30% { transform: translate(-50%, -50%) scale(1.3) rotate(5deg); opacity: 1; }
+            60% { transform: translate(-50%, -50%) scale(1) rotate(-3deg); opacity: 1; }
+            100% { transform: translate(-50%, -50%) scale(1.2) rotate(0deg); opacity: 0; }
+        }
+        .splash-ring {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            border: 3px solid rgba(150, 220, 255, 0.9);
+            border-radius: 50%;
+            opacity: 0;
+            z-index: 101;
+        }
+        .splash-ring.active {
+            animation: splashBurst 0.5s ease-out forwards;
+        }
+        @keyframes splashBurst {
+            0% { width: 0; height: 0; opacity: 1; border-width: 8px; }
+            100% { width: min(50vw, 350px); height: min(50vw, 350px); opacity: 0; border-width: 0; }
+        }
+        /* 水滴特效 */
+        .water-drop {
+            position: absolute;
+            width: 8px;
+            height: 8px;
+            background: rgba(150, 200, 255, 0.8);
+            border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+            animation: dropFall 0.6s linear forwards;
+        }
+        @keyframes dropFall {
+            0% { transform: translateY(0) scale(1); opacity: 1; }
+            100% { transform: translateY(100px) scale(0.5); opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+    <h1>技能五子棋</h1>
+
+    <div class="game-container">
+        <div class="info-panel">
+            <div class="player-info active" id="player1">
+                <div class="stone black"></div>
+                <span>黑方</span>
+                <span class="skill-icon">🪄</span>
+                <span class="skill-count" id="skill1">3</span>
+            </div>
+            <div class="player-info" id="player2">
+                <div class="stone white"></div>
+                <span>白方</span>
+                <span class="skill-icon">🪄</span>
+                <span class="skill-count" id="skill2">3</span>
+            </div>
+        </div>
+
+        <div id="message">黑方 落子</div>
+
+        <div id="board">
+            <canvas id="chess"></canvas>
+        </div>
+
+        <div class="btn-container">
+            <button class="btn skill-btn" id="skillBtn">🪄 飞沙走石</button>
+            <button class="btn" id="restart">重新开始</button>
+        </div>
+
+        <div class="instructions">
+            点击"飞沙走石"可移除任意棋子（双方各3次）<br>
+            先连成5子者获胜
+        </div>
+    </div>
+
+    <div class="winner-overlay" id="winnerOverlay">
+        <div class="winner-text" id="winnerText"></div>
+        <button class="btn" id="playAgain">再玩一局</button>
+    </div>
+
+    <!-- 什刹海特效 -->
+    <div id="effectLayer">
+        <div class="water-flood" id="waterFlood"></div>
+        <div class="shache-text" id="shacheText">🌊 什 刹 海 🌊</div>
+        <div class="splash-ring" id="splashRing"></div>
+    </div>
+
+    <script>
+        // 游戏配置 - 响应式
+        let BOARD_SIZE = 15;
+        let CELL_SIZE, PADDING, CANVAS_SIZE;
+
+        function calculateSizes() {
+            const boardEl = document.getElementById('board');
+            const maxSize = Math.min(window.innerWidth * 0.92, 450);
+            boardEl.style.width = maxSize + 'px';
+            boardEl.style.height = maxSize + 'px';
+
+            CELL_SIZE = maxSize / (BOARD_SIZE + 0.5);
+            PADDING = CELL_SIZE * 0.8;
+            CANVAS_SIZE = CELL_SIZE * (BOARD_SIZE - 1) + PADDING * 2;
+        }
+
+        const INITIAL_SKILL_COUNT = 3;
+        const LINE_COLOR = '#8B4513';
+
+        // 游戏状态
+        let board = [];
+        let currentPlayer = 1;
+        let gameOver = false;
+        let lastMove = null;
+        let skillActive = false;
+        let skillCounts = { 1: INITIAL_SKILL_COUNT, 2: INITIAL_SKILL_COUNT };
+        let isAnimating = false;
+
+        // DOM元素
+        const canvas = document.getElementById('chess');
+        const ctx = canvas.getContext('2d');
+        const messageEl = document.getElementById('message');
+        const player1El = document.getElementById('player1');
+        const player2El = document.getElementById('player2');
+        const skill1El = document.getElementById('skill1');
+        const skill2El = document.getElementById('skill2');
+        const skillBtn = document.getElementById('skillBtn');
+        const winnerOverlay = document.getElementById('winnerOverlay');
+        const winnerText = document.getElementById('winnerText');
+        const waterFlood = document.getElementById('waterFlood');
+        const shacheText = document.getElementById('shacheText');
+        const splashRing = document.getElementById('splashRing');
+        const effectLayer = document.getElementById('effectLayer');
+
+        // 初始化
+        function initCanvas() {
+            calculateSizes();
+            canvas.width = CANVAS_SIZE;
+            canvas.height = CANVAS_SIZE;
+        }
+
+        function initBoard() {
+            board = [];
+            for (let i = 0; i < BOARD_SIZE; i++) {
+                board[i] = [];
+                for (let j = 0; j < BOARD_SIZE; j++) {
+                    board[i][j] = 0;
+                }
+            }
+        }
+
+        // 绘制棋盘
+        function drawBoard() {
+            if (isAnimating) return;
+
+            ctx.fillStyle = '#DEB887';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.strokeStyle = LINE_COLOR;
+            ctx.lineWidth = 1;
+
+            for (let i = 0; i < BOARD_SIZE; i++) {
+                ctx.beginPath();
+                ctx.moveTo(PADDING, PADDING + i * CELL_SIZE);
+                ctx.lineTo(CANVAS_SIZE - PADDING, PADDING + i * CELL_SIZE);
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.moveTo(PADDING + i * CELL_SIZE, PADDING);
+                ctx.lineTo(PADDING + i * CELL_SIZE, CANVAS_SIZE - PADDING);
+                ctx.stroke();
+            }
+
+            // 星位
+            const starPoints = [3, 7, 11];
+            for (let i of starPoints) {
+                for (let j of starPoints) {
+                    ctx.beginPath();
+                    ctx.arc(PADDING + i * CELL_SIZE, PADDING + j * CELL_SIZE, Math.max(2.5, CELL_SIZE * 0.08), 0, Math.PI * 2);
+                    ctx.fillStyle = LINE_COLOR;
+                    ctx.fill();
+                }
+            }
+
+            // 绘制棋子
+            for (let i = 0; i < BOARD_SIZE; i++) {
+                for (let j = 0; j < BOARD_SIZE; j++) {
+                    if (board[i][j] !== 0) {
+                        drawStone(i, j, board[i][j]);
+                    }
+                }
+            }
+
+            // 标记最后一步
+            if (lastMove && !skillActive) {
+                ctx.strokeStyle = '#ff4444';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(
+                    PADDING + lastMove.x * CELL_SIZE,
+                    PADDING + lastMove.y * CELL_SIZE,
+                    Math.max(CELL_SIZE / 3, 6), 0, Math.PI * 2
+                );
+                ctx.stroke();
+            }
+
+            // 技能模式
+            if (skillActive) {
+                ctx.strokeStyle = '#f5576c';
+                ctx.lineWidth = 2;
+                ctx.setLineDash([6, 4]);
+                ctx.strokeRect(2, 2, CANVAS_SIZE - 4, CANVAS_SIZE - 4);
+                ctx.setLineDash([]);
+            }
+        }
+
+        // 绘制棋子
+        function drawStone(x, y, player) {
+            const cx = PADDING + x * CELL_SIZE;
+            const cy = PADDING + y * CELL_SIZE;
+            const radius = Math.max(CELL_SIZE / 2 - 2, 7);
+
+            ctx.beginPath();
+            ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+
+            const gradient = ctx.createRadialGradient(
+                cx - radius / 3, cy - radius / 3, 0, cx, cy, radius
+            );
+
+            if (player === 1) {
+                gradient.addColorStop(0, '#666');
+                gradient.addColorStop(1, '#000');
+            } else {
+                gradient.addColorStop(0, '#fff');
+                gradient.addColorStop(1, '#ccc');
+            }
+
+            ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
+            ctx.shadowBlur = 3;
+            ctx.shadowOffsetX = 1;
+            ctx.shadowOffsetY = 1;
+            ctx.fillStyle = gradient;
+            ctx.fill();
+            ctx.shadowColor = 'transparent';
+        }
+
+        // 检查胜负
+        function checkWin(x, y, player) {
+            const directions = [[1, 0], [0, 1], [1, 1], [1, -1]];
+            for (const [dx, dy] of directions) {
+                let count = 1;
+                for (let i = 1; i < 5; i++) {
+                    const nx = x + dx * i, ny = y + dy * i;
+                    if (nx < 0 || nx >= BOARD_SIZE || ny < 0 || ny >= BOARD_SIZE) break;
+                    if (board[nx][ny] !== player) break;
+                    count++;
+                }
+                for (let i = 1; i < 5; i++) {
+                    const nx = x - dx * i, ny = y - dy * i;
+                    if (nx < 0 || nx >= BOARD_SIZE || ny < 0 || ny >= BOARD_SIZE) break;
+                    if (board[nx][ny] !== player) break;
+                    count++;
+                }
+                if (count >= 5) return true;
+            }
+            return false;
+        }
+
+        // 检查平局
+        function checkDraw() {
+            return board.every(row => row.every(cell => cell !== 0));
+        }
+
+        // 落子
+        function placeStone(x, y) {
+            if (gameOver || board[x][y] !== 0) return false;
+
+            board[x][y] = currentPlayer;
+            lastMove = { x, y };
+
+            if (checkWin(x, y, currentPlayer)) {
+                gameOver = true;
+                const winner = currentPlayer === 1 ? '黑方' : '白方';
+                winnerText.textContent = winner + ' 获胜！🎉';
+                winnerOverlay.classList.add('show');
+                messageEl.textContent = winner + ' 获胜！';
+                return true;
+            }
+
+            if (checkDraw()) {
+                gameOver = true;
+                winnerText.textContent = '平局！🤝';
+                winnerOverlay.classList.add('show');
+                messageEl.textContent = '平局！';
+                return true;
+            }
+
+            currentPlayer = currentPlayer === 1 ? 2 : 1;
+            updatePlayerInfo();
+            messageEl.textContent = (currentPlayer === 1 ? '黑方' : '白方') + ' 落子';
+
+            return true;
+        }
+
+        // 激活技能
+        function activateSkill() {
+            if (gameOver) return;
+            if (skillCounts[currentPlayer] <= 0) {
+                messageEl.textContent = '技能次数已用完！';
+                return;
+            }
+
+            skillActive = !skillActive;
+            if (skillActive) {
+                skillBtn.classList.add('active');
+                messageEl.textContent = '选择要移除的棋子...';
+                canvas.style.cursor = 'crosshair';
+            } else {
+                skillBtn.classList.remove('active');
+                messageEl.textContent = (currentPlayer === 1 ? '黑方' : '白方') + ' 落子';
+                canvas.style.cursor = 'pointer';
+            }
+            drawBoard();
+        }
+
+        // 使用技能
+        async function useSkill(x, y) {
+            if (!skillActive) return false;
+            if (board[x][y] === 0) return false;
+
+            // 移除棋子
+            board[x][y] = 0;
+            skillCounts[currentPlayer]--;
+            updateSkillDisplay();
+
+            skillActive = false;
+            skillBtn.classList.remove('active');
+            canvas.style.cursor = 'pointer';
+
+            // 播放特效
+            await playShacheEffect();
+
+            lastMove = null;
+            messageEl.textContent = '飞沙走石！';
+            drawBoard();
+
+            return true;
+        }
+
+        // 什刹海特效
+        function playShacheEffect() {
+            return new Promise(resolve => {
+                isAnimating = true;
+
+                // 播放动画
+                waterFlood.className = 'water-flood active';
+                shacheText.className = 'shache-text active';
+                splashRing.className = 'splash-ring active';
+
+                // 添加水滴
+                for (let i = 0; i < 10; i++) {
+                    setTimeout(() => {
+                        createDrop();
+                    }, i * 30);
+                }
+
+                // 结束
+                setTimeout(() => {
+                    waterFlood.className = 'water-flood';
+                    shacheText.className = 'shache-text';
+                    splashRing.className = 'splash-ring';
+                    isAnimating = false;
+                    resolve();
+                }, 850);
+            });
+        }
+
+        // 水滴特效
+        function createDrop() {
+            const drop = document.createElement('div');
+            drop.className = 'water-drop';
+            drop.style.left = (10 + Math.random() * 80) + '%';
+            drop.style.top = (20 + Math.random() * 30) + '%';
+            effectLayer.appendChild(drop);
+
+            setTimeout(() => drop.remove(), 600);
+        }
+
+        // 更新UI
+        function updatePlayerInfo() {
+            if (currentPlayer === 1) {
+                player1El.classList.add('active');
+                player2El.classList.remove('active');
+            } else {
+                player1El.classList.remove('active');
+                player2El.classList.add('active');
+            }
+        }
+
+        function updateSkillDisplay() {
+            skill1El.textContent = skillCounts[1];
+            skill2El.textContent = skillCounts[2];
+        }
+
+        // 获取点击位置
+        function getPosition(e) {
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            const scaleY = canvas.height / rect.height;
+            const x = (e.clientX - rect.left) * scaleX;
+            const y = (e.clientY - rect.top) * scaleY;
+
+            const boardX = Math.round((x - PADDING) / CELL_SIZE);
+            const boardY = Math.round((y - PADDING) / CELL_SIZE);
+
+            if (boardX < 0 || boardX >= BOARD_SIZE || boardY < 0 || boardY >= BOARD_SIZE) {
+                return null;
+            }
+
+            return { x: boardX, y: boardY };
+        }
+
+        // 重新开始
+        function restart() {
+            initBoard();
+            currentPlayer = 1;
+            gameOver = false;
+            lastMove = null;
+            skillActive = false;
+            skillCounts = { 1: INITIAL_SKILL_COUNT, 2: INITIAL_SKILL_COUNT };
+
+            winnerOverlay.classList.remove('show');
+            messageEl.textContent = '黑方 落子';
+            updatePlayerInfo();
+            updateSkillDisplay();
+            skillBtn.classList.remove('active');
+            canvas.style.cursor = 'pointer';
+
+            initCanvas();
+            drawBoard();
+        }
+
+        // 事件处理
+        function handleClick(e) {
+            if (isAnimating) return;
+            e.preventDefault();
+
+            const pos = getPosition(e.touches ? e.touches[0] : e);
+            if (!pos) return;
+
+            if (skillActive) {
+                useSkill(pos.x, pos.y);
+            } else {
+                if (placeStone(pos.x, pos.y)) {
+                    drawBoard();
+                }
+            }
+        }
+
+        canvas.addEventListener('click', handleClick);
+        canvas.addEventListener('touchstart', handleClick, { passive: false });
+
+        skillBtn.addEventListener('click', activateSkill);
+        document.getElementById('restart').addEventListener('click', restart);
+        document.getElementById('playAgain').addEventListener('click', restart);
+
+        // 窗口大小变化
+        window.addEventListener('resize', () => {
+            initCanvas();
+            drawBoard();
+        });
+
+        // 初始化
+        initCanvas();
+        initBoard();
+        updateSkillDisplay();
+        drawBoard();
+    </script>
+</body>
+</html>
