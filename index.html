@@ -190,12 +190,13 @@
             opacity: 0;
         }
         .water-flood.active {
-            animation: floodEffect 0.5s ease-in-out forwards;
+            animation: floodEffect 1s ease-in-out forwards;
         }
         @keyframes floodEffect {
             0% { transform: translateY(100%); opacity: 0; }
             20% { transform: translateY(0%); opacity: 1; }
-            60% { transform: translateY(-5%); opacity: 1; }
+            50% { transform: translateY(5%); opacity: 1; }
+            80% { transform: translateY(-10%); opacity: 1; }
             100% { transform: translateY(-100%); opacity: 0; }
         }
         .shache-text {
@@ -212,12 +213,13 @@
             z-index: 51;
         }
         .shache-text.active {
-            animation: textBurst 0.6s ease-out forwards;
+            animation: textBurst 1.2s ease-out forwards;
         }
         @keyframes textBurst {
             0% { transform: translate(-50%, -50%) scale(0) rotate(-15deg); opacity: 0; }
-            30% { transform: translate(-50%, -50%) scale(1.3) rotate(5deg); opacity: 1; }
-            60% { transform: translate(-50%, -50%) scale(1) rotate(-3deg); opacity: 1; }
+            20% { transform: translate(-50%, -50%) scale(1.3) rotate(5deg); opacity: 1; }
+            50% { transform: translate(-50%, -50%) scale(1.1) rotate(-3deg); opacity: 1; }
+            80% { transform: translate(-50%, -50%) scale(1) rotate(2deg); opacity: 1; }
             100% { transform: translate(-50%, -50%) scale(1.2) rotate(0deg); opacity: 0; }
         }
         .splash-ring {
@@ -552,14 +554,18 @@
             // 播放特效
             await playShacheEffect();
 
+            // 切换玩家
+            currentPlayer = currentPlayer === 1 ? 2 : 1;
+            updatePlayerInfo();
+
             lastMove = null;
-            messageEl.textContent = '飞沙走石！';
+            messageEl.textContent = (currentPlayer === 1 ? '黑方' : '白方') + ' 落子';
             drawBoard();
 
             return true;
         }
 
-        // 什刹海特效
+        // 什刹海特效 - 延长一倍时间
         function playShacheEffect() {
             return new Promise(resolve => {
                 isAnimating = true;
@@ -569,25 +575,25 @@
                 shacheText.className = 'shache-text active';
                 splashRing.className = 'splash-ring active';
 
-                // 添加水滴
-                for (let i = 0; i < 10; i++) {
+                // 添加更多水滴（间隔更密）
+                for (let i = 0; i < 20; i++) {
                     setTimeout(() => {
                         createDrop();
-                    }, i * 30);
+                    }, i * 40);
                 }
 
-                // 结束
+                // 结束（时间从850ms延长到1700ms）
                 setTimeout(() => {
                     waterFlood.className = 'water-flood';
                     shacheText.className = 'shache-text';
                     splashRing.className = 'splash-ring';
                     isAnimating = false;
                     resolve();
-                }, 850);
+                }, 1700);
             });
         }
 
-        // 水滴特效
+        // 水滴特效 - 延长下落时间
         function createDrop() {
             const drop = document.createElement('div');
             drop.className = 'water-drop';
@@ -595,7 +601,7 @@
             drop.style.top = (20 + Math.random() * 30) + '%';
             effectLayer.appendChild(drop);
 
-            setTimeout(() => drop.remove(), 600);
+            setTimeout(() => drop.remove(), 1200);
         }
 
         // 更新UI
